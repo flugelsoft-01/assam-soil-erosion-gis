@@ -6,3 +6,7 @@ __pycache__/
 geoerosion.db
 outputs/
 *.log
+node_modules/
+.wrangler/
+.env
+.dev.vars
