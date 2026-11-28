@@ -1,26 +1,22 @@
 # GeoErosion AI — Assam Soil Erosion Risk Mapping & Monitoring (NESFIC-D-07)
 
-Full-stack prototype for **Stream 1 · NESFIC-D-07 (Soil Conservation Department, Government of Assam)**, ready for both **Cloudflare Workers + D1** deployment and **local Python FastAPI** development.
+Full-stack prototype for **Stream 1 · NESFIC-D-07 (Soil Conservation Department, Government of Assam)**, ready for **zero-setup Cloudflare Workers** deployment (using Workers Static Assets + browser `localStorage`) as well as **local Python FastAPI** development.
 
-## 1. Cloudflare Workers + Static Assets + D1 Deployment
+## 1. Cloudflare Workers + Static Assets Deployment (Zero DB Setup)
 - **Worker & API:** [src/index.ts](src/index.ts) + [src/rusle.ts](src/rusle.ts)
-- **Config:** [wrangler.jsonc](wrangler.jsonc) (serves `./static` via Workers Static Assets + `/api/*` via Worker + D1 SQLite)
-- **D1 Migrations:** [migrations/0001_init.sql](migrations/0001_init.sql)
+- **Config:** [wrangler.jsonc](wrangler.jsonc) (serves `./static` via Workers Static Assets + `/api/*` via Worker)
+- **Persistence:** Field verification tasks, observations, offline queue, and audit logs persist in browser `localStorage` with seeded pilot data.
 
 ```bash
 npm install
 npx wrangler login
-npx wrangler d1 create geoerosion-db
-# Copy the returned database_id into wrangler.jsonc
-npm run db:migrate:remote
 npm run cf-typegen
 npm run typecheck
 npm run deploy
 ```
 
-For local Cloudflare Worker simulation:
+For local Cloudflare Worker preview:
 ```bash
-npm run db:migrate:local
 npm run dev
 ```
 

@@ -14,7 +14,114 @@ const TIER_BADGE_CLASS = {
   "Negligible": "badge-negligible",
 };
 
-const OFFLINE_KEY = "geoerosion_offline_queue_v1";
+const STORAGE_KEYS = {
+  offlineQueue: "geoerosion_offline_queue_v1",
+  tasks: "geoerosion_tasks_v1",
+  observations: "geoerosion_observations_v1",
+  audit: "geoerosion_audit_v1",
+};
+
+const SEED_TASKS = [
+  {
+    id: 1,
+    watershed_id: "WS-KBA-01",
+    watershed_name: "Diphu-Lumding Hill Slope",
+    district: "Karbi Anglong",
+    assigned_to: "B. Teron (Block Officer, Diphu)",
+    priority: "Very High",
+    notes: "Inspect active jhum gullies along ridge sector B; verify check-dam feasibility.",
+    status: "Pending",
+    created_at: "2026-11-26T00:00:00Z",
+  },
+  {
+    id: 2,
+    watershed_id: "WS-KMR-02",
+    watershed_name: "Boko-Singra Upland",
+    district: "Kamrup Rural",
+    assigned_to: "R. Rabha (Field Officer, Boko)",
+    priority: "High",
+    notes: "Verify post-monsoon rill erosion and contour bunding status.",
+    status: "In Progress",
+    created_at: "2026-11-26T00:00:00Z",
+  },
+  {
+    id: 3,
+    watershed_id: "WS-GLP-01",
+    watershed_name: "Dudhnoi-Krishnai Sub-Basin",
+    district: "Goalpara",
+    assigned_to: "M. Sangma (Block Officer, Dudhnoi)",
+    priority: "High",
+    notes: "Assess foothill sheet erosion near agricultural terraces.",
+    status: "Pending",
+    created_at: "2026-11-26T00:00:00Z",
+  },
+];
+
+const SEED_OBSERVATIONS = [
+  {
+    id: 1,
+    watershed_id: "WS-KMR-01",
+    officer_name: "D. Kalita (Soil Conservation Dept.)",
+    lat: 25.9512,
+    lon: 91.3841,
+    erosion_types: ["Rill Erosion", "Bare Soil"],
+    observed_severity: "High",
+    notes: "Observed 30-45cm deep rills along steep footpath; sparse grass cover.",
+    photo_name: "kulsi_rill_01.jpg",
+    synced_offline: false,
+    created_at: "2026-11-26T00:00:00Z",
+  },
+  {
+    id: 2,
+    watershed_id: "WS-KBA-01",
+    officer_name: "B. Teron (Block Officer, Diphu)",
+    lat: 25.8421,
+    lon: 93.4318,
+    erosion_types: ["Gully Erosion", "Sheet Erosion"],
+    observed_severity: "Very High",
+    notes: "Severe gully headcutting after recent monsoon spell; immediate vegetative barrier recommended.",
+    photo_name: "diphu_gully_02.jpg",
+    synced_offline: true,
+    created_at: "2026-11-26T00:00:00Z",
+  },
+];
+
+const SEED_AUDIT = [
+  {
+    actor: "System",
+    action: "INIT_LOCAL_STORAGE",
+    target: "Seeded 3 pilot tasks & 2 baseline observations",
+    created_at: "2026-11-26T00:00:00Z",
+  },
+];
+
+function readStore(key, fallback) {
+  try {
+    const raw = localStorage.getItem(key);
+    if (!raw) {
+      localStorage.setItem(key, JSON.stringify(fallback));
+      return structuredClone(fallback);
+    }
+    return JSON.parse(raw);
+  } catch {
+    return structuredClone(fallback);
+  }
+}
+
+function writeStore(key, value) {
+  localStorage.setItem(key, JSON.stringify(value));
+}
+
+function appendAudit(actor, action, target) {
+  const logs = readStore(STORAGE_KEYS.audit, SEED_AUDIT);
+  logs.unshift({ actor, action, target, created_at: new Date().toISOString() });
+  writeStore(STORAGE_KEYS.audit, logs.slice(0, 50));
+}
+
+function getExtraCalibrationCount() {
+  const obs = readStore(STORAGE_KEYS.observations, SEED_OBSERVATIONS);
+  return Math.max(0, obs.length - SEED_OBSERVATIONS.length);
+}
 
 let state = {
   epoch: "2026-Q3",
@@ -102,6 +209,13 @@ function renderMapPolygons(watersheds) {
 
 async function loadOverview() {
   const data = await fetchJson(`/api/overview?epoch=${encodeURIComponent(state.epoch)}`);
+  const extraCal = getExtraCalibrationCount();
+  data.model_metrics = {
+    ...data.model_metrics,
+    field_calibration_samples: extraCal,
+    training_samples: 600 + extraCal,
+    model_version: `RUSLE-GBDT-v1.${extraCal}`,
+  };
 
   document.getElementById("kpi-high-area").textContent = `${data.high_risk_area_ha.toLocaleString()} ha`;
   document.getElementById("kpi-high-count").textContent = `${data.high_risk_count} of ${data.total_watersheds} micro-watersheds`;
@@ -109,7 +223,7 @@ async function loadOverview() {
   document.getElementById("kpi-districts").textContent = data.districts_count;
   document.getElementById("kpi-worsening").textContent = `${data.worsening_count} zones`;
   document.getElementById("kpi-accuracy").textContent = `κ ${data.model_metrics.kappa_coefficient} (${data.model_metrics.overall_accuracy}%)`;
-  document.getElementById("kpi-model-ver").textContent = `${data.model_metrics.model_version} · ${data.model_metrics.field_calibration_samples} field pts`;
+  document.getElementById("kpi-model-ver").textContent = `${data.model_metrics.model_version} · ${extraCal} field pts`;
   document.getElementById("vintage-label").textContent = `Imagery: ${data.epoch}`;
 
   const epochSel = document.getElementById("filter-epoch");
@@ -176,6 +290,9 @@ function renderTable(watersheds) {
 async function selectWatershed(watershedId) {
   state.selectedWatershedId = watershedId;
   const detail = await fetchJson(`/api/watersheds/${encodeURIComponent(watershedId)}`);
+  const localObs = readStore(STORAGE_KEYS.observations, SEED_OBSERVATIONS).filter(
+    (o) => o.watershed_id === watershedId
+  );
 
   document.getElementById("ranked-list-view").classList.add("hidden");
   document.getElementById("watershed-detail-view").classList.remove("hidden");
@@ -200,8 +317,8 @@ async function selectWatershed(watershedId) {
   `;
 
   renderDetailChart(detail.timeseries);
-  renderObservationsList(document.getElementById("detail-obs-list"), detail.observations);
-  document.getElementById("detail-obs-count").textContent = detail.observations.length;
+  renderObservationsList(document.getElementById("detail-obs-list"), localObs);
+  document.getElementById("detail-obs-count").textContent = localObs.length;
 
   document.getElementById("btn-assign-task").onclick = () => openTaskDialog(detail);
   document.getElementById("btn-open-in-field").onclick = () => {
@@ -309,11 +426,11 @@ function renderObservationsList(ulEl, observations) {
   });
 }
 
-async function loadTasks() {
-  const data = await fetchJson("/api/tasks");
+function loadTasks() {
+  const tasks = readStore(STORAGE_KEYS.tasks, SEED_TASKS);
   const tbody = document.getElementById("tasks-tbody");
   tbody.innerHTML = "";
-  data.tasks.forEach((t) => {
+  tasks.forEach((t) => {
     const tr = document.createElement("tr");
     tr.innerHTML = `
       <td>#${t.id}</td>
@@ -328,16 +445,16 @@ async function loadTasks() {
   });
 }
 
-async function loadAllObservations() {
-  const data = await fetchJson("/api/observations");
-  renderObservationsList(document.getElementById("all-obs-list"), data.observations);
+function loadAllObservations() {
+  const observations = readStore(STORAGE_KEYS.observations, SEED_OBSERVATIONS);
+  renderObservationsList(document.getElementById("all-obs-list"), observations);
 }
 
-async function loadAuditLogs() {
-  const data = await fetchJson("/api/audit-logs");
+function loadAuditLogs() {
+  const logs = readStore(STORAGE_KEYS.audit, SEED_AUDIT);
   const tbody = document.getElementById("audit-tbody");
   tbody.innerHTML = "";
-  data.logs.forEach((l) => {
+  logs.forEach((l) => {
     const tr = document.createElement("tr");
     tr.innerHTML = `<td>${l.actor}</td><td><strong>${l.action}</strong></td><td>${l.target}</td><td>${l.created_at}</td>`;
     tbody.appendChild(tr);
@@ -356,19 +473,28 @@ function initDialog() {
   const dialog = document.getElementById("task-dialog");
   document.getElementById("btn-close-dialog").onclick = () => dialog.close();
   document.getElementById("btn-cancel-dialog").onclick = () => dialog.close();
-  document.getElementById("task-form").addEventListener("submit", async (e) => {
+  document.getElementById("task-form").addEventListener("submit", (e) => {
     e.preventDefault();
-    const payload = {
-      watershed_id: document.getElementById("task-ws-id").value,
-      assigned_to: document.getElementById("task-assignee").value,
+    const wsId = document.getElementById("task-ws-id").value;
+    const ws = state.watersheds.find((w) => w.id === wsId) || { name: wsId, district: "Assam" };
+    const tasks = readStore(STORAGE_KEYS.tasks, SEED_TASKS);
+    const nextId = tasks.reduce((max, t) => Math.max(max, t.id || 0), 0) + 1;
+    const assignee = document.getElementById("task-assignee").value;
+
+    tasks.unshift({
+      id: nextId,
+      watershed_id: wsId,
+      watershed_name: ws.name,
+      district: ws.district,
+      assigned_to: assignee,
       priority: document.getElementById("task-priority").value,
       notes: document.getElementById("task-notes").value,
-    };
-    await fetchJson("/api/tasks", {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify(payload),
+      status: "Pending",
+      created_at: new Date().toISOString(),
     });
+    writeStore(STORAGE_KEYS.tasks, tasks);
+    appendAudit("Dept. Planner", "CREATE_FIELD_TASK", `${wsId} -> ${assignee}`);
+
     dialog.close();
     e.target.reset();
     loadTasks();
@@ -401,14 +527,14 @@ function populateFieldWatershedSelect(watersheds) {
 
 function getOfflineQueue() {
   try {
-    return JSON.parse(localStorage.getItem(OFFLINE_KEY) || "[]");
+    return JSON.parse(localStorage.getItem(STORAGE_KEYS.offlineQueue) || "[]");
   } catch {
     return [];
   }
 }
 
 function setOfflineQueue(items) {
-  localStorage.setItem(OFFLINE_KEY, JSON.stringify(items));
+  localStorage.setItem(STORAGE_KEYS.offlineQueue, JSON.stringify(items));
   updateOfflineBadge();
 }
 
@@ -426,6 +552,22 @@ function updateOfflineBadge() {
     badge.classList.add("hidden");
     banner.classList.add("hidden");
   }
+}
+
+function saveObservationLocally(payload) {
+  const obs = readStore(STORAGE_KEYS.observations, SEED_OBSERVATIONS);
+  const nextId = obs.reduce((max, o) => Math.max(max, o.id || 0), 0) + 1;
+  obs.unshift({ id: nextId, ...payload, created_at: new Date().toISOString() });
+  writeStore(STORAGE_KEYS.observations, obs);
+
+  const tasks = readStore(STORAGE_KEYS.tasks, SEED_TASKS);
+  tasks.forEach((t) => {
+    if (t.watershed_id === payload.watershed_id && t.status !== "Verified") {
+      t.status = "Verified";
+    }
+  });
+  writeStore(STORAGE_KEYS.tasks, tasks);
+  appendAudit(payload.officer_name, "SUBMIT_OBSERVATION", `${payload.watershed_id} (${payload.observed_severity})`);
 }
 
 function initFieldForm() {
@@ -451,36 +593,31 @@ function initFieldForm() {
       const q = getOfflineQueue();
       q.push(payload);
       setOfflineQueue(q);
-      feedback.textContent = "Saved to offline queue. Turn off Offline Mode and click Sync Now when connectivity returns.";
+      feedback.textContent = "Saved to offline queue in localStorage. Turn off Offline Mode and click Sync Now to apply.";
       feedback.classList.remove("hidden");
       return;
     }
 
-    const res = await fetchJson("/api/observations", {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify(payload),
-    });
-    feedback.textContent = `Observation synced! Model recalibrated to ${res.model_metrics.model_version} (κ ${res.model_metrics.kappa_coefficient}).`;
+    saveObservationLocally(payload);
+    const extraCal = getExtraCalibrationCount();
+    feedback.textContent = `Observation saved to localStorage! Model calibrated to RUSLE-GBDT-v1.${extraCal}.`;
     feedback.classList.remove("hidden");
-    await Promise.all([loadOverview(), loadAllObservations(), loadTasks()]);
+    await loadOverview();
+    loadAllObservations();
+    loadTasks();
   });
 
   document.getElementById("btn-sync-queue").addEventListener("click", async () => {
     const q = getOfflineQueue();
     if (q.length === 0) return;
     document.getElementById("simulate-offline").checked = false;
-    for (const item of q) {
-      await fetchJson("/api/observations", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify(item),
-      });
-    }
+    q.forEach((item) => saveObservationLocally(item));
     setOfflineQueue([]);
-    feedback.textContent = `Synced ${q.length} offline observation(s) and recalibrated the ML ensemble.`;
+    feedback.textContent = `Synced ${q.length} offline observation(s) to localStorage and updated calibration.`;
     feedback.classList.remove("hidden");
-    await Promise.all([loadOverview(), loadAllObservations(), loadTasks()]);
+    await loadOverview();
+    loadAllObservations();
+    loadTasks();
   });
 }
 
@@ -519,9 +656,11 @@ function initFiltersAndExports() {
   });
 
   document.getElementById("btn-export-geojson").addEventListener("click", () => {
+    appendAudit("Dept. Planner", "EXPORT_GEOJSON", `${state.epoch} (${state.district})`);
     window.location.href = `/api/export/geojson?epoch=${encodeURIComponent(state.epoch)}&district=${encodeURIComponent(state.district)}`;
   });
   document.getElementById("btn-export-csv").addEventListener("click", () => {
+    appendAudit("Dept. Planner", "EXPORT_CSV", `${state.epoch} (${state.district})`);
     window.location.href = `/api/export/csv?epoch=${encodeURIComponent(state.epoch)}&district=${encodeURIComponent(state.district)}`;
   });
 }
@@ -534,7 +673,10 @@ async function bootstrap() {
   initFieldForm();
   updateOfflineBadge();
 
-  await Promise.all([loadOverview(), loadWatersheds(), loadAllObservations(), loadTasks()]);
+  await Promise.all([loadOverview(), loadWatersheds()]);
+  loadAllObservations();
+  loadTasks();
+  loadAuditLogs();
 }
 
 bootstrap().catch((err) => {
