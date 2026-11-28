@@ -1,0 +1,357 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>GeoErosion AI — Assam Soil Erosion Risk Mapping &amp; Monitoring</title>
+  <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" crossorigin="" />
+  <link rel="stylesheet" href="/styles.css" />
+</head>
+<body>
+  <header class="topbar">
+    <div class="brand">
+      <div class="brand-badge" aria-hidden="true">GE</div>
+      <div>
+        <h1>GeoErosion AI</h1>
+        <p class="subtitle">Soil Conservation Department · Govt. of Assam · NESFIC-D-07</p>
+      </div>
+    </div>
+
+    <nav class="nav-tabs" aria-label="Primary sections">
+      <button class="tab-btn active" data-tab="dashboard" type="button">GIS Risk Dashboard</button>
+      <button class="tab-btn" data-tab="analytics" type="button">Model &amp; Change Analytics</button>
+      <button class="tab-btn" data-tab="field" type="button">
+        Mobile Field Companion
+        <span id="offline-badge" class="pill-count hidden">0 queued</span>
+      </button>
+      <button class="tab-btn" data-tab="compliance" type="button">Governance &amp; Audit</button>
+    </nav>
+
+    <div class="topbar-meta">
+      <span class="role-badge" title="Role-Based Access Control">Role: State Planner</span>
+      <span class="vintage-badge" id="vintage-label">Imagery: 2026 Q3</span>
+    </div>
+  </header>
+
+  <main class="container">
+    <!-- TAB 1: GIS RISK DASHBOARD -->
+    <section id="tab-dashboard" class="tab-panel active">
+      <!-- KPI Strip -->
+      <div class="kpi-grid">
+        <article class="kpi-card">
+          <span class="kpi-label">High / Very High Risk Area</span>
+          <strong class="kpi-value" id="kpi-high-area">—</strong>
+          <span class="kpi-sub" id="kpi-high-count">— micro-watersheds</span>
+        </article>
+        <article class="kpi-card">
+          <span class="kpi-label">Affected Population (High Risk)</span>
+          <strong class="kpi-value" id="kpi-pop">—</strong>
+          <span class="kpi-sub">Across <span id="kpi-districts">—</span> Assam districts</span>
+        </article>
+        <article class="kpi-card">
+          <span class="kpi-label">Worsening Trend (BFAST)</span>
+          <strong class="kpi-value warn" id="kpi-worsening">—</strong>
+          <span class="kpi-sub">Active NDVI degradation detected</span>
+        </article>
+        <article class="kpi-card">
+          <span class="kpi-label">Model Kappa / Accuracy</span>
+          <strong class="kpi-value good" id="kpi-accuracy">—</strong>
+          <span class="kpi-sub" id="kpi-model-ver">RUSLE-GBDT</span>
+        </article>
+      </div>
+
+      <!-- Filter & Export Toolbar -->
+      <div class="toolbar">
+        <div class="toolbar-filters">
+          <label>
+            Epoch
+            <select id="filter-epoch"></select>
+          </label>
+          <label>
+            District
+            <select id="filter-district">
+              <option value="All">All Districts</option>
+            </select>
+          </label>
+          <label>
+            Risk Tier
+            <select id="filter-risk">
+              <option value="All">All Tiers</option>
+              <option value="Very High">Very High</option>
+              <option value="High">High</option>
+              <option value="Moderate">Moderate</option>
+              <option value="Low">Low</option>
+              <option value="Negligible">Negligible</option>
+            </select>
+          </label>
+          <label class="checkbox-label">
+            <input type="checkbox" id="filter-pilot" />
+            Pilot Districts Only
+          </label>
+          <label>
+            Search
+            <input type="search" id="filter-search" placeholder="Watershed or block..." />
+          </label>
+        </div>
+
+        <div class="toolbar-actions">
+          <button class="btn secondary" id="btn-export-geojson" type="button">Export GeoJSON</button>
+          <button class="btn secondary" id="btn-export-csv" type="button">Export Priority CSV</button>
+        </div>
+      </div>
+
+      <!-- Map + Priority / Detail Split -->
+      <div class="workspace-grid">
+        <div class="map-card">
+          <div class="card-header">
+            <h2>Assam Sub-Watershed Erosion Risk Map</h2>
+            <div class="legend">
+              <span class="leg-item"><i class="dot very-high"></i>Very High</span>
+              <span class="leg-item"><i class="dot high"></i>High</span>
+              <span class="leg-item"><i class="dot moderate"></i>Moderate</span>
+              <span class="leg-item"><i class="dot low"></i>Low</span>
+              <span class="leg-item"><i class="dot negligible"></i>Negligible</span>
+            </div>
+          </div>
+          <div id="map" class="map-canvas" role="region" aria-label="Interactive Assam soil erosion risk map"></div>
+          <p class="disclaimer">
+            Advisory GIS Layer · Human review required before conservation work order issuance · OGC GeoJSON/WMS compatible
+          </p>
+        </div>
+
+        <div class="side-card" id="detail-panel">
+          <div class="card-header">
+            <h2 id="detail-title">Priority Intervention Ranking</h2>
+            <button class="btn small ghost hidden" id="btn-back-list" type="button">← All Ranked</button>
+          </div>
+
+          <!-- Ranked Table View -->
+          <div id="ranked-list-view" class="table-wrap">
+            <table class="data-table">
+              <thead>
+                <tr>
+                  <th>#</th>
+                  <th>Micro-Watershed</th>
+                  <th>District</th>
+                  <th>Loss (t/ha/yr)</th>
+                  <th>Risk</th>
+                </tr>
+              </thead>
+              <tbody id="watershed-tbody"></tbody>
+            </table>
+          </div>
+
+          <!-- Watershed Detail View -->
+          <div id="watershed-detail-view" class="detail-view hidden">
+            <div class="detail-badges" id="detail-badges"></div>
+            <div class="factor-grid" id="detail-factors"></div>
+
+            <div class="chart-box">
+              <h3>Temporal Soil Loss &amp; NDVI Trajectory (4 Epochs)</h3>
+              <canvas id="detail-chart" height="170"></canvas>
+            </div>
+
+            <div class="detail-actions">
+              <button class="btn primary" id="btn-assign-task" type="button">Assign Field Verification</button>
+              <button class="btn secondary" id="btn-open-in-field" type="button">Open in Field App</button>
+            </div>
+
+            <div class="obs-section">
+              <h3>Field Verification Records (<span id="detail-obs-count">0</span>)</h3>
+              <ul id="detail-obs-list" class="obs-list"></ul>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- TAB 2: MODEL & CHANGE ANALYTICS -->
+    <section id="tab-analytics" class="tab-panel">
+      <div class="analytics-grid">
+        <article class="panel-card">
+          <h2>Modified RUSLE + Gradient Boosting Validation</h2>
+          <p class="muted">
+            5-fold stratified spatial cross-validation combining physics-based RUSLE (R × K × LS × C × P) with Gradient Boosted Trees calibrated on Assam ground-truth records.
+          </p>
+          <div class="metrics-grid" id="analytics-metrics"></div>
+        </article>
+
+        <article class="panel-card">
+          <h2>Risk Tier Distribution Across Monitored Watersheds</h2>
+          <canvas id="tier-chart" height="220"></canvas>
+        </article>
+
+        <article class="panel-card full-span">
+          <h2>Active Field Verification Tasks</h2>
+          <div class="table-wrap">
+            <table class="data-table">
+              <thead>
+                <tr>
+                  <th>Task ID</th>
+                  <th>Watershed</th>
+                  <th>District</th>
+                  <th>Assigned Officer</th>
+                  <th>Priority</th>
+                  <th>Status</th>
+                  <th>Instructions</th>
+                </tr>
+              </thead>
+              <tbody id="tasks-tbody"></tbody>
+            </table>
+          </div>
+        </article>
+      </div>
+    </section>
+
+    <!-- TAB 3: MOBILE FIELD COMPANION -->
+    <section id="tab-field" class="tab-panel">
+      <div class="field-layout">
+        <div class="phone-frame">
+          <div class="phone-header">
+            <div>
+              <h2>Field Companion</h2>
+              <p class="muted">Offline-first verification · Syncs to RUSLE-GBDT</p>
+            </div>
+            <label class="toggle-offline">
+              <input type="checkbox" id="simulate-offline" />
+              <span>Offline Mode</span>
+            </label>
+          </div>
+
+          <div id="offline-queue-banner" class="queue-banner hidden">
+            <span id="queue-banner-text">0 observations queued offline</span>
+            <button class="btn small primary" id="btn-sync-queue" type="button">Sync Now</button>
+          </div>
+
+          <form id="field-obs-form" class="field-form">
+            <label>
+              Assigned Micro-Watershed
+              <select id="obs-watershed" required></select>
+            </label>
+            <div class="two-col">
+              <label>
+                Officer Name
+                <input type="text" id="obs-officer" value="R. Rabha (Field Officer)" required />
+              </label>
+              <label>
+                Observed Severity
+                <select id="obs-severity" required>
+                  <option value="Very High">Very High</option>
+                  <option value="High" selected>High</option>
+                  <option value="Moderate">Moderate</option>
+                  <option value="Low">Low</option>
+                  <option value="Negligible">Negligible</option>
+                </select>
+              </label>
+            </div>
+            <div class="two-col">
+              <label>
+                GPS Latitude
+                <input type="number" step="0.0001" id="obs-lat" required />
+              </label>
+              <label>
+                GPS Longitude
+                <input type="number" step="0.0001" id="obs-lon" required />
+              </label>
+            </div>
+            <fieldset class="checkbox-group">
+              <legend>Observable Erosion Features</legend>
+              <label><input type="checkbox" name="erosion_type" value="Rill Erosion" checked /> Rill Erosion</label>
+              <label><input type="checkbox" name="erosion_type" value="Gully Erosion" /> Gully Erosion</label>
+              <label><input type="checkbox" name="erosion_type" value="Sheet Erosion" /> Sheet Erosion</label>
+              <label><input type="checkbox" name="erosion_type" value="Bare Soil" /> Bare Soil / Jhum</label>
+              <label><input type="checkbox" name="erosion_type" value="Bank Collapse" /> Bank Collapse</label>
+            </fieldset>
+            <label>
+              Geo-tagged Photo Reference
+              <input type="text" id="obs-photo" placeholder="e.g. site_gully_01.jpg" value="field_verify_2026.jpg" />
+            </label>
+            <label>
+              Field Notes
+              <textarea id="obs-notes" rows="3" placeholder="Describe slope condition, vegetation cover, or recommended conservation measure..."></textarea>
+            </label>
+            <button class="btn primary full-width" type="submit">Submit Field Observation</button>
+          </form>
+          <div id="field-feedback" class="feedback-msg hidden" role="status"></div>
+        </div>
+
+        <div class="panel-card">
+          <h2>Recent Ground-Truth Observations</h2>
+          <p class="muted">Submitted observations automatically verify pending tasks and recalibrate the ML ensemble.</p>
+          <ul id="all-obs-list" class="obs-list"></ul>
+        </div>
+      </div>
+    </section>
+
+    <!-- TAB 4: GOVERNANCE & AUDIT -->
+    <section id="tab-compliance" class="tab-panel">
+      <div class="analytics-grid">
+        <article class="panel-card">
+          <h2>Security, Privacy &amp; Compliance Controls</h2>
+          <ul class="compliance-list">
+            <li><strong>DPDPA 2023 Compliant:</strong> Environmental spatial data only; no farmer PII collected without explicit consent.</li>
+            <li><strong>Human-in-the-Loop Gate:</strong> AI/RUSLE risk tiers are advisory; block/district officers verify before work order issuance.</li>
+            <li><strong>OGC Interoperability:</strong> Exportable GeoJSON/WMS-compatible polygons for QGIS, ArcGIS, and ASSAC GIS integration.</li>
+            <li><strong>Data Sovereignty:</strong> Designed for NIC Cloud / India-region deployment with AES-256 at rest and TLS 1.3 in transit.</li>
+          </ul>
+        </article>
+        <article class="panel-card">
+          <h2>System Audit Log</h2>
+          <div class="table-wrap">
+            <table class="data-table">
+              <thead>
+                <tr>
+                  <th>Actor</th>
+                  <th>Action</th>
+                  <th>Target</th>
+                  <th>Timestamp (UTC)</th>
+                </tr>
+              </thead>
+              <tbody id="audit-tbody"></tbody>
+            </table>
+          </div>
+        </article>
+      </div>
+    </section>
+  </main>
+
+  <!-- Native Modal Dialog for Task Assignment -->
+  <dialog id="task-dialog" class="modal-dialog">
+    <form method="dialog" id="task-form">
+      <div class="modal-header">
+        <h3>Assign Field Verification Task</h3>
+        <button type="button" class="btn small ghost" id="btn-close-dialog" aria-label="Close dialog">✕</button>
+      </div>
+      <div class="modal-body">
+        <p class="muted" id="task-target-label">Target Watershed</p>
+        <input type="hidden" id="task-ws-id" />
+        <label>
+          Assign To (Block / Field Officer)
+          <input type="text" id="task-assignee" required placeholder="e.g. A. Das (Block Officer, Chhaygaon)" />
+        </label>
+        <label>
+          Priority Tier
+          <select id="task-priority">
+            <option value="Very High">Very High</option>
+            <option value="High">High</option>
+            <option value="Moderate">Moderate</option>
+            <option value="Low">Low</option>
+          </select>
+        </label>
+        <label>
+          Verification Instructions
+          <textarea id="task-notes" rows="3" placeholder="Specify rill/gully inspection or bunding check..."></textarea>
+        </label>
+      </div>
+      <div class="modal-footer">
+        <button type="button" class="btn secondary" id="btn-cancel-dialog">Cancel</button>
+        <button type="submit" class="btn primary">Create Assignment</button>
+      </div>
+    </form>
+  </dialog>
+
+  <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js" crossorigin=""></script>
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.4/dist/chart.umd.min.js" crossorigin=""></script>
+  <script src="/app.js"></script>
+</body>
+</html>
