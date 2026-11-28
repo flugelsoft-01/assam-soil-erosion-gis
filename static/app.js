@@ -665,11 +665,31 @@ function initFiltersAndExports() {
   });
 }
 
+function initTutorialDialog() {
+  const dialog = document.getElementById("tutorial-dialog");
+  const openBtn = document.getElementById("btn-open-tutorial");
+  const closeBtn = document.getElementById("btn-close-tutorial");
+  const doneBtn = document.getElementById("btn-done-tutorial");
+  if (!dialog || !openBtn) return;
+
+  openBtn.addEventListener("click", (e) => {
+    e.preventDefault();
+    dialog.showModal();
+  });
+  closeBtn.addEventListener("click", () => dialog.close());
+  doneBtn.addEventListener("click", () => dialog.close());
+
+  if (window.location.hash === "#tutorial") {
+    dialog.showModal();
+  }
+}
+
 async function bootstrap() {
   initTabs();
   initMap();
   initFiltersAndExports();
   initDialog();
+  initTutorialDialog();
   initFieldForm();
   updateOfflineBadge();
 

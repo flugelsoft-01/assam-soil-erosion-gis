@@ -3,7 +3,60 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>GeoErosion AI — Assam Soil Erosion Risk Mapping &amp; Monitoring</title>
+  <title>GeoErosion AI — Assam Soil Erosion Risk Mapping &amp; Monitoring (NESFIC-D-07)</title>
+  <meta name="description" content="GeoErosion AI is a GIS and AI-powered soil erosion risk mapping and monitoring platform for Assam (NESFIC-D-07), combining Modified RUSLE, Sentinel-2 NDVI, and Gradient Boosting for conservation planning." />
+  <meta name="keywords" content="Soil Erosion Risk Mapping Assam, RUSLE GIS India, NESFIC-D-07, Assam Soil Conservation, Sentinel-2 NDVI Erosion Monitoring, GeoErosion AI, Flugelsoft Labs, Kalyanjit Hatibaruah" />
+  <meta name="author" content="Kalyanjit Hatibaruah — Flugelsoft Labs" />
+  <meta name="robots" content="index, follow" />
+  <link rel="canonical" href="https://assam-soil-erosion-gis.pages.dev/" />
+
+  <!-- GEO Meta Tags (Assam, India) -->
+  <meta name="geo.region" content="IN-AS" />
+  <meta name="geo.placename" content="Assam, India" />
+  <meta name="geo.position" content="26.2006;92.9376" />
+  <meta name="ICBM" content="26.2006, 92.9376" />
+
+  <!-- Open Graph / Social -->
+  <meta property="og:type" content="website" />
+  <meta property="og:title" content="GeoErosion AI — Assam Soil Erosion Risk Mapping &amp; Monitoring" />
+  <meta property="og:description" content="Large-area soil erosion risk mapping, micro-watershed prioritisation, temporal NDVI monitoring, and offline field verification for the Soil Conservation Department, Government of Assam." />
+  <meta property="og:url" content="https://assam-soil-erosion-gis.pages.dev/" />
+  <meta property="og:locale" content="en_IN" />
+  <meta property="og:site_name" content="GeoErosion AI — Flugelsoft Labs" />
+
+  <!-- Twitter Card -->
+  <meta name="twitter:card" content="summary" />
+  <meta name="twitter:title" content="GeoErosion AI — Assam Soil Erosion Risk Mapping &amp; Monitoring" />
+  <meta name="twitter:description" content="Modified RUSLE + ML soil erosion risk mapping and field verification platform for Assam (NESFIC-D-07)." />
+
+  <!-- Favicon -->
+  <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
+
+  <!-- Structured Data (JSON-LD) -->
+  <script type="application/ld+json">
+  {
+    "@context": "https://schema.org",
+    "@type": "SoftwareApplication",
+    "name": "GeoErosion AI",
+    "applicationCategory": "GISApplication",
+    "operatingSystem": "Web",
+    "url": "https://assam-soil-erosion-gis.pages.dev/",
+    "description": "AI-powered Soil Erosion Risk Mapping and Monitoring platform for Assam (NESFIC-D-07), integrating Modified RUSLE, Sentinel-2 NDVI, and offline field verification.",
+    "author": {
+      "@type": "Person",
+      "name": "Kalyanjit Hatibaruah"
+    },
+    "publisher": {
+      "@type": "Organization",
+      "name": "Flugelsoft Labs"
+    },
+    "areaServed": {
+      "@type": "AdministrativeArea",
+      "name": "Assam, India"
+    }
+  }
+  </script>
+
   <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" crossorigin="" />
   <link rel="stylesheet" href="/styles.css" />
 </head>
@@ -28,6 +81,7 @@
     </nav>
 
     <div class="topbar-meta">
+      <a href="#tutorial" class="tutorial-link" id="btn-open-tutorial">Tutorial &amp; Guide</a>
       <span class="role-badge" title="Role-Based Access Control">Role: State Planner</span>
       <span class="vintage-badge" id="vintage-label">Imagery: 2026 Q3</span>
     </div>
@@ -349,6 +403,53 @@
       </div>
     </form>
   </dialog>
+
+  <!-- Tutorial & User Guide Modal -->
+  <dialog id="tutorial-dialog" class="modal-dialog modal-wide">
+    <div class="modal-header">
+      <h3>How GeoErosion AI Works — Quick Tutorial &amp; Guide</h3>
+      <button type="button" class="btn small ghost" id="btn-close-tutorial" aria-label="Close tutorial">✕</button>
+    </div>
+    <div class="modal-body tutorial-body">
+      <p>
+        <strong>What this application does:</strong> GeoErosion AI maps, ranks, and monitors soil erosion risk across Assam's micro-watersheds by combining the physics-based <strong>Modified RUSLE</strong> model (<em>A = R × K × LS × C × P</em>) with Sentinel-2 NDVI vegetation trends, BFAST change detection, and Gradient Boosting calibration.
+      </p>
+      <div class="tutorial-steps">
+        <div class="tutorial-step">
+          <strong>1. Explore the GIS Risk Dashboard</strong>
+          <p>Use the <em>Epoch</em>, <em>District</em>, <em>Risk Tier</em>, and <em>Pilot Districts Only</em> filters to inspect high-risk zones across Assam. Click any polygon on the map or row in the Priority Ranking table to view its RUSLE factor breakdown and 4-epoch temporal chart.</p>
+        </div>
+        <div class="tutorial-step">
+          <strong>2. Export GIS Layers &amp; Assign Field Verification</strong>
+          <p>Click <em>Export GeoJSON</em> (for QGIS/ArcGIS) or <em>Export Priority CSV</em> for block-level planning. Inside any watershed detail panel, click <em>Assign Field Verification</em> to dispatch a block/field officer.</p>
+        </div>
+        <div class="tutorial-step">
+          <strong>3. Capture Offline Observations (Mobile Field Companion)</strong>
+          <p>Switch to the <em>Mobile Field Companion</em> tab, toggle <em>Offline Mode</em> if in a low-connectivity area, log GPS coordinates, erosion features (rill, gully, sheet), and severity. Observations queue in <code>localStorage</code> and sync back to update calibration.</p>
+        </div>
+        <div class="tutorial-step">
+          <strong>4. Review Model Metrics &amp; Audit Trail</strong>
+          <p>Check <em>Model &amp; Change Analytics</em> for 5-fold cross-validation metrics (Kappa, Overall Accuracy, High-Risk Recall) and <em>Governance &amp; Audit</em> for DPDPA 2023 compliance and action logs.</p>
+        </div>
+      </div>
+    </div>
+    <div class="modal-footer">
+      <button type="button" class="btn primary" id="btn-done-tutorial">Got it</button>
+    </div>
+  </dialog>
+
+  <footer class="site-footer">
+    <div class="footer-inner">
+      <p class="footer-disclaimer">
+        <strong>Disclaimer:</strong> GeoErosion AI outputs are advisory spatial risk estimates generated from satellite-derived NDVI, DEM topography, rainfall erosivity, and soil erodibility models. Ground-truth field verification and human officer review are required before issuing official soil conservation work orders or financial allocations.
+      </p>
+      <div class="footer-meta">
+        <span><strong>Lead Applicant:</strong> Kalyanjit Hatibaruah</span>
+        <span><strong>Copyright:</strong> &copy; 2026 Flugelsoft Labs. All rights reserved.</span>
+        <span><strong>Challenge:</strong> NESFIC-D-07 · Assam Soil Conservation</span>
+      </div>
+    </div>
+  </footer>
 
   <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js" crossorigin=""></script>
   <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.4/dist/chart.umd.min.js" crossorigin=""></script>

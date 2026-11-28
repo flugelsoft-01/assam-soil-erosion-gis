@@ -1,0 +1,6 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64">
+  <rect width="64" height="64" rx="14" fill="#0d2b24"/>
+  <path d="M12 46 L26 24 L36 36 L44 26 L52 46 Z" fill="#1a8c73"/>
+  <circle cx="46" cy="18" r="5" fill="#d99b08"/>
+  <text x="32" y="57" text-anchor="middle" font-family="system-ui, sans-serif" font-size="10" font-weight="700" fill="#ffffff">GE-AI</text>
+</svg>

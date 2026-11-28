@@ -107,6 +107,90 @@ body {
   display: flex;
   gap: 0.5rem;
   font-size: 0.75rem;
+  align-items: center;
+  flex-wrap: wrap;
+}
+
+.tutorial-link {
+  background: #1a8c73;
+  color: #ffffff;
+  text-decoration: none;
+  padding: 0.32rem 0.7rem;
+  border-radius: 999px;
+  font-weight: 600;
+  border: 1px solid rgba(255, 255, 255, 0.25);
+}
+
+.tutorial-link:hover {
+  background: #22a789;
+}
+
+.modal-wide {
+  width: min(640px, 94vw);
+}
+
+.tutorial-body {
+  font-size: 0.87rem;
+  line-height: 1.5;
+}
+
+.tutorial-steps {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 0.75rem;
+}
+
+@media (max-width: 640px) {
+  .tutorial-steps {
+    grid-template-columns: 1fr;
+  }
+}
+
+.tutorial-step {
+  background: var(--surface-alt);
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  padding: 0.65rem 0.75rem;
+}
+
+.tutorial-step p {
+  margin: 0.3rem 0 0;
+  font-size: 0.81rem;
+  color: var(--muted);
+}
+
+.site-footer {
+  background: #0d2b24;
+  color: #d5e6e1;
+  border-top: 3px solid #1a8c73;
+  padding: 1.1rem 1.25rem;
+  margin-top: 1.5rem;
+  font-size: 0.8rem;
+}
+
+.footer-inner {
+  max-width: 1440px;
+  margin: 0 auto;
+  display: flex;
+  flex-direction: column;
+  gap: 0.65rem;
+}
+
+.footer-disclaimer {
+  margin: 0;
+  color: #b7d7cf;
+  line-height: 1.45;
+}
+
+.footer-meta {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 0.75rem;
+  padding-top: 0.55rem;
+  border-top: 1px solid rgba(255, 255, 255, 0.14);
+  color: #ffffff;
 }
 
 .role-badge,
